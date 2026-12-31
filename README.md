@@ -17,8 +17,15 @@ A estrutura inicial está em `Assets/_Project/Scripts`:
 - `Services/LeaderboardService.cs`
 - `Services/CatalogService.cs` — planejado, totalmente comentado
 - `Services/PurchaseService.cs` — planejado, totalmente comentado
+- `Services/SettingsService.cs`
+- `Services/LocalizationService.cs`
+- `Audio/AudioController.cs`
+- `UI/LocalizedTMPText.cs`
+- `UI/SettingsPanelController.cs`
 
 O guia de integração com Google Play está em [docs/INTEGRACAO_GOOGLE_PLAY.md](docs/INTEGRACAO_GOOGLE_PLAY.md).
+
+O guia de configurações, áudio e localização está em [docs/CONFIGURACOES_E_LOCALIZACAO.md](docs/CONFIGURACOES_E_LOCALIZACAO.md).
 
 ## Cenas planejadas
 

@@ -16,8 +16,10 @@ namespace SpaceScape.Services
     {
         public ControlMode controlMode = ControlMode.DynamicJoystick;
         [Range(0.1f, 3f)] public float sensitivity = 1f;
+        [Range(0f, 1f)] public float masterVolume = 1f;
         [Range(0f, 1f)] public float musicVolume = 0.7f;
         [Range(0f, 1f)] public float sfxVolume = 0.8f;
+        public string languageCode = "pt-BR";
     }
 
     [Serializable]
@@ -37,7 +39,7 @@ namespace SpaceScape.Services
     [Serializable]
     public sealed class PlayerProfileData
     {
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
         public string localPlayerId = string.Empty;
         public string googlePlayerId = string.Empty;
         public string displayName = "Guest";
@@ -309,6 +311,29 @@ namespace SpaceScape.Services
             }
 
             Data.settings = Data.settings ?? new PlayerSettingsData();
+
+            if (Data.schemaVersion < 2)
+            {
+                Data.settings.masterVolume = 1f;
+
+                if (string.IsNullOrWhiteSpace(Data.settings.languageCode))
+                {
+                    Data.settings.languageCode = "pt-BR";
+                }
+
+                Data.schemaVersion = 2;
+            }
+
+            Data.settings.sensitivity = Mathf.Clamp(Data.settings.sensitivity, 0.1f, 3f);
+            Data.settings.masterVolume = Mathf.Clamp01(Data.settings.masterVolume);
+            Data.settings.musicVolume = Mathf.Clamp01(Data.settings.musicVolume);
+            Data.settings.sfxVolume = Mathf.Clamp01(Data.settings.sfxVolume);
+
+            if (string.IsNullOrWhiteSpace(Data.settings.languageCode))
+            {
+                Data.settings.languageCode = "pt-BR";
+            }
+
             Data.season = Data.season ?? new SeasonProgressData();
             Data.ownedItemIds = Data.ownedItemIds ?? new List<string>();
 

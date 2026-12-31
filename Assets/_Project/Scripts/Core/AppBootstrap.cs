@@ -101,7 +101,9 @@ namespace SpaceScape.Core
             Save.LoadLocal(out localJson);
             Profile.Load(localJson);
             bool profileWasGuestBeforeAuthentication = Profile.Data.isGuest;
+            SettingsService.InitializeFromProfile(Profile.Data.settings);
             Profile.Changed += OnProfileChanged;
+            SettingsService.SettingsChanged += OnSettingsChanged;
 
             Authentication = new AuthenticationService();
             Authentication.AuthenticationChanged += OnAuthenticationChanged;
@@ -282,6 +284,17 @@ namespace SpaceScape.Core
             PersistLocal();
         }
 
+        private void OnSettingsChanged()
+        {
+            if (Profile == null)
+            {
+                return;
+            }
+
+            Profile.Data.settings = SettingsService.ToProfileData();
+            Profile.MarkChanged();
+        }
+
         private void OnRunCompleted(RunResult result)
         {
             if (Profile == null)
@@ -456,6 +469,8 @@ namespace SpaceScape.Core
             {
                 Profile.Changed -= OnProfileChanged;
             }
+
+            SettingsService.SettingsChanged -= OnSettingsChanged;
 
             if (Authentication != null)
             {
