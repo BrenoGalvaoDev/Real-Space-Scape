@@ -33,17 +33,32 @@ namespace SpaceScape.Audio
 
         private void OnEnable()
         {
-            SettingsService.MasterVolumeChanged += ApplyVolumes;
-            SettingsService.MusicVolumeChanged += ApplyVolumes;
-            SettingsService.SfxVolumeChanged += ApplyVolumes;
+            SettingsService.MasterVolumeChanged += OnMasterVolumeChanged;
+            SettingsService.MusicVolumeChanged += OnMusicVolumeChanged;
+            SettingsService.SfxVolumeChanged += OnSfxVolumeChanged;
             ApplyVolumes();
         }
 
         private void OnDisable()
         {
-            SettingsService.MasterVolumeChanged -= ApplyVolumes;
-            SettingsService.MusicVolumeChanged -= ApplyVolumes;
-            SettingsService.SfxVolumeChanged -= ApplyVolumes;
+            SettingsService.MasterVolumeChanged -= OnMasterVolumeChanged;
+            SettingsService.MusicVolumeChanged -= OnMusicVolumeChanged;
+            SettingsService.SfxVolumeChanged -= OnSfxVolumeChanged;
+        }
+
+        private void OnMasterVolumeChanged(float _)
+        {
+            ApplyVolumes();
+        }
+
+        private void OnMusicVolumeChanged(float _)
+        {
+            ApplyVolumes();
+        }
+
+        private void OnSfxVolumeChanged(float _)
+        {
+            ApplyVolumes();
         }
 
         public void PlayMusic(AudioClip clip, bool loop = true)

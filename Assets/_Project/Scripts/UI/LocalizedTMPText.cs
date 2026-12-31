@@ -25,13 +25,18 @@ namespace SpaceScape.UI
 
         private void OnEnable()
         {
-            LocalizationService.Instance.LanguageChanged += RefreshText;
+            LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
             RefreshText();
         }
 
         private void OnDisable()
         {
-            LocalizationService.Instance.LanguageChanged -= RefreshText;
+            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+        }
+
+        private void OnLanguageChanged(string _)
+        {
+            RefreshText();
         }
 
         public void SetKey(string key)
