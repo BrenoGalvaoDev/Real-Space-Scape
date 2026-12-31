@@ -1,0 +1,51 @@
+# Unity generated
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]serSettings/
+[Mm]emoryCaptures/
+[Rr]ecordings/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Crash reports
+sysinfo.txt
+*.stacktrace
+
+# Auto-generated Android/iOS projects
+.gradle/
+gradleWrapper/
+*.apk
+*.aab
+*.ipa
+*.xcworkspace
+
+# Unity packages and large imports
+*.unitypackage
+*.zip
+
+# Signing secrets — never commit these
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.password
+
+# Local environment overrides
+*.local.json
+*.env
