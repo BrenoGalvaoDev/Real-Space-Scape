@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
 
 namespace SpaceScape.Services
 {
@@ -16,215 +18,205 @@ namespace SpaceScape.Services
         }
     }
 
-    [Serializable]
-    public sealed class LocalizationLanguageData
-    {
-        public string code;
-        public string displayName;
-    }
-
-    [Serializable]
-    public sealed class LocalizationValueData
-    {
-        public string language;
-        public string text;
-    }
-
-    [Serializable]
-    public sealed class LocalizationEntryData
-    {
-        public string key;
-        public List<LocalizationValueData> values = new List<LocalizationValueData>();
-    }
-
-    [Serializable]
-    public sealed class LocalizationDatabaseData
-    {
-        public List<LocalizationLanguageData> languages = new List<LocalizationLanguageData>();
-        public List<LocalizationEntryData> entries = new List<LocalizationEntryData>();
-    }
-
     /// <summary>
-    /// Localizacao por chave, sem dependencia de versao do pacote de Localization.
-    /// O banco fica em Resources/Localization/localization.json.
+    /// Adaptador entre o SettingsService e o Unity Localization.
+    /// O idioma escolhado nas configuracoes e aplicado ao LocalizationSettings.
     /// </summary>
-    public sealed class LocalizationService
+    public static class LocalizationService
     {
-        public static LocalizationService Instance { get; } = new LocalizationService();
+        public static event Action OnInitialized;
+        public static event Action<string> OnLanguageChanged;
 
-        public event Action<string> LanguageChanged;
+        private static readonly List<LanguageOption> Languages = new List<LanguageOption>();
+        private static bool _isInitializing;
 
-        private readonly Dictionary<string, Dictionary<string, string>> _entries =
-            new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+        public static bool IsInitialized { get; private set; }
 
-        private readonly List<LanguageOption> _languages = new List<LanguageOption>();
-
-        private LocalizationService()
+        public static string CurrentLanguageCode
         {
-            SettingsService.LanguageCodeChanged += OnSettingsLanguageChanged;
-            LoadDatabase();
-            ApplyLanguage(SettingsService.LanguageCode);
+            get
+            {
+                Locale locale = LocalizationSettings.SelectedLocale;
+                return locale != null ? locale.Identifier.Code : SettingsService.LanguageCode;
+            }
         }
 
-        public string CurrentLanguage { get; private set; } = "pt-BR";
-        public IReadOnlyList<LanguageOption> AvailableLanguages => _languages;
-
-        public string GetText(string key)
+        public static IReadOnlyList<LanguageOption> AvailableLanguages
         {
-            if (string.IsNullOrWhiteSpace(key))
+            get
             {
-                return string.Empty;
-            }
+                if (Languages.Count == 0)
+                {
+                    RefreshAvailableLanguages();
+                }
 
-            if (!_entries.TryGetValue(key, out Dictionary<string, string> translations))
-            {
-                Debug.LogWarning($"[LocalizationService] Chave nao encontrada: {key}");
-                return key;
+                return Languages;
             }
-
-            if (translations.TryGetValue(CurrentLanguage, out string currentText))
-            {
-                return currentText;
-            }
-
-            if (translations.TryGetValue("pt-BR", out string portugueseText))
-            {
-                return portugueseText;
-            }
-
-            if (translations.TryGetValue("en", out string englishText))
-            {
-                return englishText;
-            }
-
-            foreach (KeyValuePair<string, string> pair in translations)
-            {
-                return pair.Value;
-            }
-
-            return key;
         }
 
-        public bool HasLanguage(string languageCode)
+        public static void Initialize()
         {
-            return FindLanguageIndex(languageCode) >= 0;
-        }
-
-        public void SetLanguage(string languageCode)
-        {
-            int index = FindLanguageIndex(languageCode);
-            if (index < 0)
+            if (IsInitialized || _isInitializing)
             {
-                Debug.LogWarning($"[LocalizationService] Idioma nao disponivel: {languageCode}");
                 return;
             }
 
-            SettingsService.SetLanguageCode(_languages[index].Code);
-        }
+            _isInitializing = true;
+            LocalizationSettings.SelectedLocaleChanged += HandleLocaleChanged;
 
-        private void OnSettingsLanguageChanged(string languageCode)
-        {
-            ApplyLanguage(languageCode);
-        }
-
-        private void ApplyLanguage(string languageCode)
-        {
-            int index = FindLanguageIndex(languageCode);
-            if (index < 0)
+            if (LocalizationSettings.InitializationOperation.IsDone)
             {
-                index = _languages.Count > 0 ? 0 : -1;
-            }
-
-            if (index < 0)
-            {
-                CurrentLanguage = "pt-BR";
+                CompleteInitialization();
                 return;
             }
 
-            CurrentLanguage = _languages[index].Code;
-            LanguageChanged?.Invoke(CurrentLanguage);
+            LocalizationSettings.InitializationOperation.Completed += _ => CompleteInitialization();
         }
 
-        private int FindLanguageIndex(string languageCode)
+        public static void SetLanguage(string languageCode)
         {
             if (string.IsNullOrWhiteSpace(languageCode))
             {
-                return -1;
+                return;
             }
 
-            for (int i = 0; i < _languages.Count; i++)
+            if (!IsInitialized)
             {
-                if (string.Equals(_languages[i].Code, languageCode, StringComparison.OrdinalIgnoreCase))
+                SettingsService.SetLanguageCode(languageCode);
+                return;
+            }
+
+            Locale locale = FindLocale(languageCode);
+            if (locale == null)
+            {
+                Debug.LogWarning($"[LocalizationService] Locale nao encontrado: {languageCode}");
+                return;
+            }
+
+            LocalizationSettings.SelectedLocale = locale;
+        }
+
+        public static void SetLanguageByIndex(int index)
+        {
+            IReadOnlyList<LanguageOption> languages = AvailableLanguages;
+            if (languages.Count == 0)
+            {
+                return;
+            }
+
+            index = Mathf.Clamp(index, 0, languages.Count - 1);
+            SetLanguage(languages[index].Code);
+        }
+
+        public static int GetSelectedLanguageIndex()
+        {
+            IReadOnlyList<LanguageOption> languages = AvailableLanguages;
+            string currentCode = CurrentLanguageCode;
+
+            for (int i = 0; i < languages.Count; i++)
+            {
+                if (string.Equals(languages[i].Code, currentCode, StringComparison.OrdinalIgnoreCase))
                 {
                     return i;
                 }
             }
 
-            return -1;
+            return 0;
         }
 
-        private void LoadDatabase()
+        private static void CompleteInitialization()
         {
-            TextAsset asset = Resources.Load<TextAsset>("Localization/localization");
-            if (asset == null)
+            _isInitializing = false;
+            IsInitialized = true;
+            RefreshAvailableLanguages();
+            ApplySavedLanguage();
+            OnInitialized?.Invoke();
+        }
+
+        private static void ApplySavedLanguage()
+        {
+            Locale locale = FindLocale(SettingsService.LanguageCode);
+            if (locale != null && LocalizationSettings.SelectedLocale != locale)
             {
-                Debug.LogError("[LocalizationService] Banco de localizacao nao encontrado em Resources/Localization/localization.json.");
+                LocalizationSettings.SelectedLocale = locale;
+            }
+        }
+
+        private static void HandleLocaleChanged(Locale locale)
+        {
+            if (locale == null)
+            {
                 return;
             }
 
-            try
+            RefreshAvailableLanguages();
+            string languageCode = locale.Identifier.Code;
+            SettingsService.SetLanguageCode(languageCode);
+            OnLanguageChanged?.Invoke(languageCode);
+        }
+
+        private static void RefreshAvailableLanguages()
+        {
+            Languages.Clear();
+            if (LocalizationSettings.AvailableLocales == null)
             {
-                LocalizationDatabaseData data = JsonUtility.FromJson<LocalizationDatabaseData>(asset.text);
-                if (data == null)
+                return;
+            }
+
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Locale locale in LocalizationSettings.AvailableLocales.Locales)
+            {
+                if (locale == null || string.IsNullOrWhiteSpace(locale.Identifier.Code))
                 {
-                    Debug.LogError("[LocalizationService] JSON de localizacao invalido.");
-                    return;
+                    continue;
                 }
 
-                _languages.Clear();
-                if (data.languages != null)
+                if (seen.Add(locale.Identifier.Code))
                 {
-                    foreach (LocalizationLanguageData language in data.languages)
-                    {
-                        if (language != null && !string.IsNullOrWhiteSpace(language.code))
-                        {
-                            _languages.Add(new LanguageOption(language.code, language.displayName));
-                        }
-                    }
-                }
-
-                _entries.Clear();
-                if (data.entries != null)
-                {
-                    foreach (LocalizationEntryData entry in data.entries)
-                    {
-                        if (entry == null || string.IsNullOrWhiteSpace(entry.key))
-                        {
-                            continue;
-                        }
-
-                        Dictionary<string, string> translations =
-                            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-                        if (entry.values != null)
-                        {
-                            foreach (LocalizationValueData value in entry.values)
-                            {
-                                if (value != null && !string.IsNullOrWhiteSpace(value.language))
-                                {
-                                    translations[value.language] = value.text ?? string.Empty;
-                                }
-                            }
-                        }
-
-                        _entries[entry.key] = translations;
-                    }
+                    Languages.Add(new LanguageOption(locale.Identifier.Code, locale.name));
                 }
             }
-            catch (Exception exception)
+        }
+
+        private static Locale FindLocale(string languageCode)
+        {
+            if (string.IsNullOrWhiteSpace(languageCode)
+                || LocalizationSettings.AvailableLocales == null)
             {
-                Debug.LogError($"[LocalizationService] Falha ao carregar localizacao: {exception.Message}");
+                return null;
             }
+
+            foreach (Locale locale in LocalizationSettings.AvailableLocales.Locales)
+            {
+                if (locale != null
+                    && string.Equals(locale.Identifier.Code, languageCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return locale;
+                }
+            }
+
+            string parentCode = languageCode.Split('-')[0];
+            foreach (Locale locale in LocalizationSettings.AvailableLocales.Locales)
+            {
+                if (locale != null
+                    && locale.Identifier.Code.StartsWith(parentCode + "-", StringComparison.OrdinalIgnoreCase))
+                {
+                    return locale;
+                }
+            }
+
+            return null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            LocalizationSettings.SelectedLocaleChanged -= HandleLocaleChanged;
+            Languages.Clear();
+            OnInitialized = null;
+            OnLanguageChanged = null;
+            IsInitialized = false;
+            _isInitializing = false;
         }
     }
 }

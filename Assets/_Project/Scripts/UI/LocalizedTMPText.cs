@@ -1,58 +1,73 @@
 using TMPro;
 using UnityEngine;
-using SpaceScape.Services;
+using UnityEngine.Localization;
 
 namespace SpaceScape.UI
 {
     /// <summary>
-    /// Aplica uma chave de localizacao a qualquer TMP_Text.
-    /// O texto e atualizado automaticamente quando o idioma muda.
+    /// Aplica um LocalizedString do Unity Localization a um TMP_Text.
+    /// No Inspector, o proprio LocalizedString oferece seletores de tabela e chave.
     /// </summary>
     [RequireComponent(typeof(TMP_Text))]
     [AddComponentMenu("Space Scape/UI/Localized TMP Text")]
     public sealed class LocalizedTMPText : MonoBehaviour
     {
-        [SerializeField] private string localizationKey = string.Empty;
+        [SerializeField] private TMP_Text targetText;
+        [SerializeField] private LocalizedString localizedString = new LocalizedString();
 
-        private TMP_Text _targetText;
+        public LocalizedString LocalizedString => localizedString;
 
-        public string LocalizationKey => localizationKey;
+        private void Reset()
+        {
+            targetText = GetComponent<TMP_Text>();
+        }
 
         private void Awake()
         {
-            _targetText = GetComponent<TMP_Text>();
+            if (targetText == null)
+            {
+                targetText = GetComponent<TMP_Text>();
+            }
+
+            if (localizedString == null)
+            {
+                localizedString = new LocalizedString();
+            }
         }
 
         private void OnEnable()
         {
-            LocalizationService.Instance.LanguageChanged += OnLanguageChanged;
-            RefreshText();
+            if (localizedString == null)
+            {
+                localizedString = new LocalizedString();
+            }
+
+            localizedString.StringChanged += ApplyText;
+            localizedString.RefreshString();
         }
 
         private void OnDisable()
         {
-            LocalizationService.Instance.LanguageChanged -= OnLanguageChanged;
+            localizedString.StringChanged -= ApplyText;
         }
 
-        private void OnLanguageChanged(string _)
+        public void SetReference(string tableReference, string entryReference)
         {
-            RefreshText();
-        }
-
-        public void SetKey(string key)
-        {
-            localizationKey = key;
-            RefreshText();
-        }
-
-        private void RefreshText()
-        {
-            if (_targetText == null || string.IsNullOrWhiteSpace(localizationKey))
+            if (localizedString == null)
             {
-                return;
+                localizedString = new LocalizedString();
             }
 
-            _targetText.text = LocalizationService.Instance.GetText(localizationKey);
+            localizedString.SetReference(tableReference, entryReference);
+            localizedString.RefreshString();
+        }
+
+        private void ApplyText(string value)
+        {
+            if (targetText != null)
+            {
+                targetText.text = value;
+            }
         }
     }
 }

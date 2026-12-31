@@ -102,6 +102,7 @@ namespace SpaceScape.Core
             Profile.Load(localJson);
             bool profileWasGuestBeforeAuthentication = Profile.Data.isGuest;
             SettingsService.InitializeFromProfile(Profile.Data.settings);
+            LocalizationService.Initialize();
             Profile.Changed += OnProfileChanged;
             SettingsService.SettingsChanged += OnSettingsChanged;
 

@@ -52,6 +52,9 @@ namespace SpaceScape.UI
             SettingsService.SfxVolumeChanged += OnSfxVolumeChanged;
             SettingsService.SensitivityChanged += OnSensitivityChanged;
             SettingsService.LanguageCodeChanged += OnLanguageCodeChanged;
+            LocalizationService.OnInitialized += OnLocalizationInitialized;
+            LocalizationService.OnLanguageChanged += OnLocalizationLanguageChanged;
+            PopulateLanguages();
             Refresh();
         }
 
@@ -62,6 +65,8 @@ namespace SpaceScape.UI
             SettingsService.SfxVolumeChanged -= OnSfxVolumeChanged;
             SettingsService.SensitivityChanged -= OnSensitivityChanged;
             SettingsService.LanguageCodeChanged -= OnLanguageCodeChanged;
+            LocalizationService.OnInitialized -= OnLocalizationInitialized;
+            LocalizationService.OnLanguageChanged -= OnLocalizationLanguageChanged;
         }
 
         private void OnDestroy()
@@ -136,7 +141,7 @@ namespace SpaceScape.UI
             languageDropdown.ClearOptions();
             List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
 
-            foreach (LanguageOption language in LocalizationService.Instance.AvailableLanguages)
+            foreach (LanguageOption language in LocalizationService.AvailableLanguages)
             {
                 options.Add(new TMP_Dropdown.OptionData(language.DisplayName));
             }
@@ -259,7 +264,7 @@ namespace SpaceScape.UI
 
         private int FindLanguageIndex(string languageCode)
         {
-            IReadOnlyList<LanguageOption> languages = LocalizationService.Instance.AvailableLanguages;
+            IReadOnlyList<LanguageOption> languages = LocalizationService.AvailableLanguages;
             for (int i = 0; i < languages.Count; i++)
             {
                 if (string.Equals(languages[i].Code, languageCode, System.StringComparison.OrdinalIgnoreCase))
@@ -310,10 +315,10 @@ namespace SpaceScape.UI
                 return;
             }
 
-            IReadOnlyList<LanguageOption> languages = LocalizationService.Instance.AvailableLanguages;
+            IReadOnlyList<LanguageOption> languages = LocalizationService.AvailableLanguages;
             if (index >= 0 && index < languages.Count)
             {
-                LocalizationService.Instance.SetLanguage(languages[index].Code);
+                LocalizationService.SetLanguage(languages[index].Code);
             }
         }
 
@@ -357,6 +362,30 @@ namespace SpaceScape.UI
             }
 
             languageDropdown.SetValueWithoutNotify(FindLanguageIndex(languageCode));
+        }
+
+        private void OnLocalizationInitialized()
+        {
+            PopulateLanguages();
+            Refresh();
+        }
+
+        private void OnLocalizationLanguageChanged(string languageCode)
+        {
+            if (languageDropdown == null)
+            {
+                return;
+            }
+
+            if (languageDropdown.options.Count != LocalizationService.AvailableLanguages.Count)
+            {
+                PopulateLanguages();
+            }
+
+            if (!_isRefreshing)
+            {
+                languageDropdown.SetValueWithoutNotify(FindLanguageIndex(languageCode));
+            }
         }
 
     }

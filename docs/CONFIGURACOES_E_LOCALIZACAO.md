@@ -38,44 +38,31 @@ Se algum menu do External Dependency Manager parar de funcionar, restaure o arqu
 
 ## 2. Estrutura de localização
 
-A localização usa chaves e um único arquivo JSON:
+A localização usa o **Unity Localization** com `LocalizedString`. Não há mais um JSON próprio nem digitação manual de chaves.
 
-```text
-Assets/_Project/Resources/Localization/localization.json
-```
+No Unity 6.7:
 
-Idiomas iniciais:
+1. Abra `Window > Package Manager`.
+2. Instale o pacote `com.unity.localization` na versão compatível com o projeto.
+3. Abra `Edit > Project Settings > Localization` e crie as configurações, se ainda não existirem.
+4. Adicione os idiomas desejados, por exemplo `pt-BR` e `en`.
+5. Abra a janela de tabelas de localização e crie uma `String Table Collection`.
+6. Adicione as chaves e suas traduções nessa tabela.
 
-- `pt-BR`
-- `en`
+O `LocalizedString` oferece no Inspector seletores de:
 
-Para adicionar um texto:
+- tabela;
+- chave da tabela;
+- prévia do texto traduzido.
 
-1. Abra `localization.json`.
-2. Adicione uma entrada em `entries`.
-3. Use uma chave única, por exemplo `settings.audio`.
-4. Preencha o texto para cada idioma.
-
-Exemplo:
-
-```json
-{
-  "key": "settings.audio",
-  "values": [
-    { "language": "pt-BR", "text": "Áudio" },
-    { "language": "en", "text": "Audio" }
-  ]
-}
-```
+Isso evita erros de digitação e permite que várias pessoas trabalhem na mesma tabela.
 
 ## 3. Localizando um TextMeshPro
 
 1. Selecione o texto `TextMeshPro - Text`.
 2. Adicione o componente `LocalizedTMPText`.
-3. No campo `Localization Key`, informe a chave, por exemplo:
-   ```text
-   settings.title
-   ```
+3. No campo `Localized String`, selecione primeiro a tabela.
+4. Depois selecione a chave disponível naquela tabela.
 
 O componente:
 
@@ -84,11 +71,17 @@ O componente:
 - atualiza o texto quando o idioma muda;
 - funciona com `TMP_Text`, `TextMeshProUGUI` e textos 3D do TMP.
 
-Para trocar a chave por script:
+Para trocar a referência por script:
 
 ```csharp
-GetComponent<SpaceScape.UI.LocalizedTMPText>().SetKey("menu.play");
+GetComponent<SpaceScape.UI.LocalizedTMPText>()
+    .SetReference("UI_Text", "menu.play");
 ```
+
+Onde:
+
+- `UI_Text` é o nome da tabela;
+- `menu.play` é a chave existente nessa tabela.
 
 ## 4. SettingsService
 
@@ -168,9 +161,10 @@ A partir de agora, nenhum texto visível deve ser escrito diretamente no compone
 
 Fluxo correto:
 
-1. Criar a chave no JSON.
+1. Criar a chave em uma String Table Collection.
 2. Adicionar `LocalizedTMPText` ao texto.
-3. Informar a chave no componente.
-4. Nunca alterar o texto TMP diretamente em runtime.
+3. Selecionar a tabela no campo `Localized String`.
+4. Selecionar a chave daquela tabela.
+5. Nunca alterar o texto TMP diretamente em runtime.
 
-Isso permite trocar o idioma sem recarregar a cena e mantém todas as traduções em um único lugar.
+Isso permite trocar o idioma sem recarregar a cena, evita erros de digitação e mantém as traduções organizadas por tabela.
